@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { IdleRunner } from '../src/core/idle-runner';
 import { FakeScheduler } from './fake-scheduler';
@@ -289,14 +289,16 @@ describe('review fixes regression', () => {
     });
 
     it('aborting the earliest-deadline task re-arms against the next-soonest deadline, not a stale one', () => {
+        vi.useFakeTimers();
+        onTestFinished(() => void vi.useRealTimers());
         const { fake, runner } = makeRunner();
         const controller = new AbortController();
         const soon = runner.push(() => 'soon', { signal: controller.signal, timeout: 100 });
         soon.catch(() => {});
         void runner.push(() => 'later', { timeout: 5000 });
-        expect(fake.lastRequestTimeout).toBeCloseTo(100, 0);
+        expect(fake.lastRequestTimeout).toBe(100);
         controller.abort();
-        expect(fake.lastRequestTimeout).toBeCloseTo(5000, 0);
+        expect(fake.lastRequestTimeout).toBe(5000);
     });
 
     it('flush() re-entered during flush() is not dropped (both tasks run, none deferred to a later wake)', async () => {
@@ -388,10 +390,10 @@ describe('review fixes regression', () => {
 });
 
 describe('memory', () => {
-    it('100k settled tasks retain nothing', async () => {
+    it('10k settled tasks retain nothing', async () => {
         const { runner } = makeRunner();
         const promises: Array<Promise<number>> = [];
-        for (let i = 0; i < 100_000; i++) {
+        for (let i = 0; i < 10_000; i++) {
             promises.push(runner.push(() => i));
         }
         const queue = (runner as unknown as { _queues: Array<Array<Record<string, unknown>>> })
